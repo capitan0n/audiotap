@@ -85,10 +85,16 @@ def check_dependencies():
         sys.exit(1)
 
 
+def pactl_env():
+    """Use stable English pactl output while preserving the audio session environment."""
+    return {**os.environ, "LC_ALL": "C"}
+
+
 def run(cmd):
     """Run a command and return its stdout as a string (empty string on failure)."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        env = pactl_env() if cmd[0] == "pactl" else None
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5, env=env)
         return r.stdout.strip()
     except (subprocess.SubprocessError, OSError):
         return ""
@@ -217,7 +223,7 @@ def start_sink_input_watcher(pattern, target_sink):
 
     def worker():
         try:
-            proc = subprocess.Popen(["pactl", "subscribe"],
+            proc = subprocess.Popen(["pactl", "subscribe"], env=pactl_env(),
                                     stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL, text=True)
         except OSError:
