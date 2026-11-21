@@ -23,8 +23,6 @@ PipeWire systems as well as classic PulseAudio.
   Japanese, emoji, all fine)
 - Deletes files shorter than a configurable threshold (default 20 s), to
   drop ads, jingles and pause/resume glitches
-- Optional silence trimming (`--trim-silence`): removes manual pauses and
-  network dropouts from each finished track
 - Optional silent mode: creates a virtual sink so nothing plays through
   the speakers while capture is running
 
@@ -155,49 +153,7 @@ sidecar is written and no tag is added.
     --no-cover            do not embed album cover      (default: embed)
     --min-seconds N       drop files shorter than N seconds  (default: 20)
     --switch-delay N      delay cuts by N seconds             (default: 0.4)
-    --trim-silence        remove silent stretches after each track (default: off)
-    --silence-threshold V level counted as silence      (default: -50dB)
-    --silence-duration N  min silence length to cut, seconds  (default: 1.0)
     --list-players        list MPRIS players and exit
-
-### Trimming silence (opt-in with `--trim-silence`)
-
-By default audiotap records everything sent to the sink, exactly as it
-arrives — including the quiet stretches when you pause playback or when
-a stream stalls to rebuffer. `--trim-silence` removes those.
-
-It runs **after** each track is written, as a second `ffmpeg` pass over
-the finished file using the `silenceremove` filter. This matters:
-
-- It works on the complete file, in dB, so it handles fade-ins and quiet
-  passages correctly — it won't clip the start of a track that eases in.
-  A real-time level gate can't tell a fade from a dropout; judging the
-  finished file can.
-- It catches both cases with one mechanism. A manual pause and a network
-  dropout both look like silence in the file, so both are removed,
-  regardless of what caused them.
-- Silence is cut wherever it occurs — leading, trailing, and in the
-  middle — not just at the edges.
-- On failure the original file is kept untouched: the trim writes to a
-  temp file and only replaces the original if ffmpeg succeeds.
-
-Two knobs control what counts as silence:
-
-    --silence-threshold -50dB    # anything quieter is "silence"
-    --silence-duration 1.0       # ...but only if it lasts at least this long
-
-Raise the threshold (e.g. `-40dB`) if quiet dropouts are being kept;
-lower it (`-60dB`) if genuine quiet parts of the music are being cut.
-Raise the duration to protect short musical rests; lower it to catch
-brief stutters.
-
-    ./audiotap.py --trim-silence
-    ./audiotap.py --trim-silence --silence-threshold -45dB --silence-duration 0.5
-
-**Trade-off worth knowing.** Trimming rewrites the timeline, so if you
-also use `-l`, the synced `.lrc` sidecar will no longer line up with the
-audio — the lyric timestamps refer to the original, untrimmed track.
-Use one or the other, not both, when timing accuracy matters.
 
 ## Network behaviour
 
